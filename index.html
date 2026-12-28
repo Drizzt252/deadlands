@@ -193,8 +193,58 @@ function loop(now){
   }else if(now-lastBite>1250){lastBite=now;hp=Math.max(0,hp-7);update();toast('THE INFECTED GRABS YOU · -7 HEALTH');if(hp<=0){dead=true;toast('YOU HAVE BEEN OVERRUN')}}
  }
  if(now-lastAim>1800){aimline.style.opacity='0';aimdot.style.opacity='0';player.classList.remove('aiming')}
+ dlSyncDepth();
  requestAnimationFrame(loop)
 }
+/* DEADLANDS 1.1 — grounded isometric actor pass */
+const dlGroundLayer=document.createElement('div');
+dlGroundLayer.id='dl-ground-layer';
+dlGroundLayer.style.cssText='position:absolute;inset:0;pointer-events:none;z-index:4;overflow:hidden';
+game.insertBefore(dlGroundLayer,game.firstChild.nextSibling);
+const dlActors=[
+ {el:player,base:0,shadow:null,kind:'survivor'},
+ {el:zombie,base:0,shadow:null,kind:'infected'},
+ {el:$('deer'),base:0,shadow:null,kind:'animal'},
+ {el:crate,base:0,shadow:null,kind:'prop'}
+];
+for(const a of dlActors){
+ a.base=parseFloat(getComputedStyle(a.el).width)||90;
+ const sh=document.createElement('i');sh.className='dl-ground-shadow '+a.kind;
+ dlGroundLayer.appendChild(sh);a.shadow=sh;
+}
+function dlDepth(y){return Math.max(.78,Math.min(1.16,.78+((y-12)/82)*.38))}
+function dlPlaceActor(a,x,y){
+ const scale=dlDepth(y);
+ a.el.style.zIndex=String(5+Math.round(y*0.12));
+ a.el.style.width=(a.base*scale)+'px';
+ a.shadow.style.left=x+'%';a.shadow.style.top=(y+1.05)+'%';
+ a.shadow.style.width=(a.base*.48*scale)+'px';
+ a.shadow.style.height=(a.base*.13*scale)+'px';
+ a.shadow.style.zIndex=String(4+Math.round(y*0.12));
+ a.shadow.style.opacity=String(.27+((y-12)/82)*.2);
+}
+function dlSyncDepth(){
+ dlPlaceActor(dlActors[0],px,py);
+ dlPlaceActor(dlActors[1],zx,zy);
+ dlPlaceActor(dlActors[2],17,48);
+ dlPlaceActor(dlActors[3],38,76);
+}
+dlSyncDepth();
+/* Grounded foot anchors: shadows stay under the actor while sprites scale with map depth. */
+const dlDepthStyle=document.createElement('style');
+dlDepthStyle.textContent=`
+#dl-ground-layer{z-index:4!important}
+.dl-ground-shadow{position:absolute;display:block;transform:translate(-50%,-50%);border-radius:50%;
+ background:radial-gradient(ellipse,rgba(0,0,0,.66) 0%,rgba(0,0,0,.34) 48%,rgba(0,0,0,0) 74%);
+ filter:blur(2px);pointer-events:none}
+.dl-ground-shadow.survivor,.dl-ground-shadow.infected{height:15px!important}
+.dl-ground-shadow.infected{background:radial-gradient(ellipse,rgba(0,0,0,.72),rgba(0,0,0,.28) 55%,transparent 76%)}
+.dl-ground-shadow.animal{height:12px!important;opacity:.28!important}
+.dl-ground-shadow.prop{height:11px!important;opacity:.25!important}
+#player,#zombie,#deer,#crate{transform-origin:50% 88%;}
+`;
+document.head.appendChild(dlDepthStyle);
+
 requestAnimationFrame(loop);
 const joy=$('joy'),stick=$('stick');let active=false;
 function joyMove(e){let r=joy.getBoundingClientRect(),x=e.clientX-(r.left+r.width/2),y=e.clientY-(r.top+r.height/2),len=Math.hypot(x,y),max=34;if(len>max){x=x/len*max;y=y/len*max}stick.style.transform=`translate(${x}px,${y}px)`;move={x:x/max,y:y/max}}
@@ -213,3 +263,12 @@ game.addEventListener('pointermove',e=>{
 });
 update();pos();
 </script></body></html>
+<style id="deadlands-1-1-grounded-tuning">
+/* Reduce airborne-looking bob; retain weight and readable gait. */
+#player.walking{animation-duration:.54s}
+#player.running{animation-duration:.39s}
+#zombie.shamble-a{animation-duration:1.42s}
+#zombie.shamble-b{animation-duration:1.68s}
+#zombie.shamble-c{animation-duration:1.53s}
+.footprint{z-index:4!important}
+</style>
